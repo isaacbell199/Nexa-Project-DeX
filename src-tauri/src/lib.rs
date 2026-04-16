@@ -118,7 +118,7 @@ pub fn run() {
             log::info!("Setting up application...");
 
             // Initialize database
-            let app_handle = app.handle();
+            let _app_handle = app.handle();
 
             // Database path in data directory
             let db_path = data_dir.join("nexastory.db");
