@@ -6,7 +6,6 @@ use chrono::Local;
 use std::fs;
 use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
-use sqlx::sqlite::SqlitePoolOptions;
 
 /// Backup metadata
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -22,7 +21,7 @@ pub struct BackupInfo {
 
 /// Get counts from the database (helper function)
 async fn get_database_counts() -> Result<(usize, usize)> {
-    use sqlx::Row;
+   
     
     // Try to get the database pool from the database module
     // We'll query directly for counts
