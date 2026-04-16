@@ -204,14 +204,13 @@ impl NativeModel {
 
     /// Get or initialize the global shared backend
     fn get_backend() -> Result<Arc<LlamaBackend>> {
-        GLOBAL_BACKEND
-            .get_or_try_init(|| {
-                log::info!("Initializing GLOBAL llama backend (only once)...");
-                LlamaBackend::init()
-                    .map(Arc::new)
-                    .map_err(|e| anyhow!("Failed to initialize llama backend: {:?}", e))
-            })
-            .map(Arc::clone)
+        let backend = GLOBAL_BACKEND.get_or_init(|| {
+            log::info!("Initializing GLOBAL llama backend (only once)...");
+            LlamaBackend::init()
+                .map(Arc::new)
+                .expect("Failed to initialize llama backend - this is a fatal error")
+        });
+        Ok(Arc::clone(backend))
     }
 
     pub fn load(&self, path: &str, n_ctx: i32, n_gpu_layers: i32, n_threads: usize) -> Result<()> {
@@ -257,7 +256,7 @@ impl NativeModel {
         log::info!("Attempting to load model with llama.cpp...");
 
         // Load model
-        let model = match LlamaModel::load_from_file(&**backend, &canonical_path, &model_params) {
+         let model = match LlamaModel::load_from_file(&backend, &canonical_path, &model_params) {
             Ok(m) => {
                 log::info!("Model loaded successfully into memory");
                 m
@@ -285,7 +284,7 @@ impl NativeModel {
         let model_ref: &'static LlamaModel = Box::leak(model_box);
 
         // Create context
-        let context = match model_ref.new_context(&**backend, context_params) {
+        let context = match model_ref.new_context(&backend, context_params) {
             Ok(c) => {
                 log::info!("Context created successfully");
                 c
@@ -698,7 +697,7 @@ impl NativeModel {
                 let mut draft_batch_n_tokens = n_prompt_tokens;
 
                 // Sample first token
-                let first_token = draft_sampler.sample(draft_ctx, draft_batch_n_tokens - 1);
+                let first_token = draft_sampler.sample(draft_ctx, (draft_batch_n_tokens - 1) as i32);
 
                 if draft_model_ref.is_eog_token(first_token) {
                     speculative_tokens
@@ -720,7 +719,7 @@ impl NativeModel {
                         draft_batch_n_tokens += 1;
 
                         // Sample from the new last position
-                        let token = draft_sampler.sample(draft_ctx, draft_batch_n_tokens - 1);
+                        let token = draft_sampler.sample(draft_ctx, (draft_batch_n_tokens - 1) as i32);
 
                         if draft_model_ref.is_eog_token(token) {
                             break;
@@ -782,7 +781,7 @@ impl NativeModel {
                 for (i, &draft_token) in draft_tokens.iter().enumerate() {
                     // Sample main model's preferred token from the last position
                     // After prompt decode, this gives us the prediction for position n_past
-                    let main_token = main_sampler.sample(main_ctx, main_batch_n_tokens - 1);
+                    let main_token = main_sampler.sample(main_ctx, (main_batch_n_tokens - 1) as i32);
 
                     // Check for end of generation
                     if main_model_ref.is_eog_token(main_token) {
